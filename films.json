@@ -50,6 +50,16 @@
       "screeningDate": "2026-11-06"
     },
     {
+      "id": "holy-days",
+      "title": "Holy Days",
+      "month": "November 2026",
+      "poster": "assets/holy-days-poster.jpg",
+      "posterAlt": "Holy Days poster",
+      "genre": "Comedy / Drama",
+      "informationUrl": "",
+      "screeningDate": "2026-11-06"
+    },
+    {
       "id": "prada",
       "title": "The Devil Wears Prada 2",
       "month": "October 2026",
