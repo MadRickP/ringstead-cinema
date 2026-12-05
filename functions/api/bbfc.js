@@ -183,7 +183,7 @@ function parseBbfc(html, sourceUrl) {
 
   const rating = extractBbfcRating(html);
   const distributorMatch = text.match(
-    /Use\\s*:?\\s*Cinema\\s+Distributor\\s*:?\\s*([\\w][\\w .,'’&()-]*?)(?=\\s+Content\\s+Advice|\\s+Home\\s+Entertainment|\\s+Trailers|\\s+Bonus\\s+Material|\\s+Industry\\s+Details|$)/i
+    /Use\s*:?\s*Cinema\s+Distributor\s*:?\s*([\w][\w .,'’&()-]*?)(?=\s+Content\s+Advice|\s+Home\s+Entertainment|\s+Trailers|\s+Bonus\s+Material|\s+Industry\s+Details|$)/i
   );
 
   return {
