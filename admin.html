@@ -108,6 +108,10 @@
         <button id="reservations-auto" class="admin-btn secondary">
           Return to Automatic
         </button>
+
+        <button id="reset-next-film" class="admin-btn danger" type="button">
+          Reset Bookings for Current Film
+        </button>
       </div>
 
       <p class="admin-note">
@@ -129,7 +133,6 @@
           <button id="asset-upload-button" class="admin-btn secondary" type="button">Upload Asset</button>
           <input id="asset-upload-input" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif" hidden>
         </div>
-        <button id="reset-next-film" class="admin-btn danger film-management-reset" type="button">Reset Bookings for Current Film</button>
       </div>
       <p class="admin-note">This editor works directly with <strong>films.json</strong>. Keep the three top-level sections: <code>current</code>, <code>comingSoon</code> and <code>previousScreenings</code>. Dates must use YYYY-MM-DD. Saving creates a GitHub commit and updates the live site after deployment.</p>
       <label for="films-json-editor" style="display:block;margin:16px 0 8px;color:#d8d2c6">Film data (JSON)</label>
