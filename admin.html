@@ -249,6 +249,28 @@
     }
   }
 
+  function makeFilmId(title, year, data){
+    const base=String(title||'new-film')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g,'')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g,'-')
+      .replace(/^-+|-+$/g,'') || 'new-film';
+
+    const occupied=new Set([
+      data.current?.id,
+      ...(Array.isArray(data.previousScreenings)?data.previousScreenings.map(film=>film?.id):[])
+    ].filter(Boolean));
+
+    let candidate=base;
+    if(occupied.has(candidate) && year) candidate=base+'-'+year;
+    let suffix=2;
+    while(occupied.has(candidate)){
+      candidate=base+'-'+suffix++;
+    }
+    return candidate;
+  }
+
   async function importBbfcDetails(){
     const button=$('bbfc-import');
     const url=$('bbfc-url').value.trim();
@@ -272,26 +294,43 @@
       try{data=JSON.parse($('films-json-editor').value);}
       catch(error){throw new Error('The film JSON editor does not contain valid JSON. Correct or reload it before importing.');}
 
-      if(!data || typeof data!=='object' || !data.comingSoon || typeof data.comingSoon!=='object'){
-        throw new Error('The JSON does not contain a comingSoon film entry.');
+      if(!data || typeof data!=='object' || !data.current || !Array.isArray(data.previousScreenings)){
+        throw new Error('The JSON must contain current and previousScreenings entries.');
       }
 
       const imported=result.film || {};
-      const fields=['title','director','year','genre','runtime','cast','distributor','informationUrl'];
-      const updated=[];
-      fields.forEach(field=>{
-        if(typeof imported[field]==='string' && imported[field].trim()){
-          data.comingSoon[field]=imported[field].trim();
-          updated.push(field);
-        }
-      });
+      const title=String(imported.title||'').trim();
+      if(!title)throw new Error('BBFC did not return a film title.');
 
-      if(!updated.length)throw new Error('BBFC did not return any usable film details.');
+      // Replace, rather than merge with, last month's Coming Soon film.
+      // This prevents old artwork, synopsis, certificate, date or trailer data carrying over.
+      const freshFilm={
+        id:makeFilmId(title,imported.year,data),
+        title,
+        month:'',
+        poster:'',
+        posterAlt:title+' poster',
+        genre:String(imported.genre||'').trim(),
+        informationUrl:String(imported.informationUrl||url).trim(),
+        screeningDate:'',
+        screeningTime:'7:30pm',
+        rating:'',
+        year:String(imported.year||'').trim(),
+        runtime:String(imported.runtime||'').trim(),
+        synopsis:'',
+        director:String(imported.director||'').trim(),
+        cast:String(imported.cast||'').trim(),
+        distributor:String(imported.distributor||'').trim(),
+        trailerEmbed:'',
+        trailerUrl:'',
+        trailerSource:''
+      };
 
+      data.comingSoon=freshFilm;
       $('films-json-editor').value=JSON.stringify(data,null,2);
       filmsDirty=true;
-      filmMessage('BBFC details added to Coming Soon in the editor. Review them and use Save Film Information when ready.');
-      $('bbfc-message').textContent='Imported into Coming Soon: '+updated.join(', ')+'. Your screening date, time, poster, trailer, rating and synopsis have been left unchanged. Nothing has been saved to GitHub yet.';
+      filmMessage('New Coming Soon entry created in the editor. Complete the missing details and review before saving.');
+      $('bbfc-message').textContent='Imported '+title+' ('+freshFilm.id+'). A fresh Coming Soon entry has replaced the previous one. Add the poster, certificate, screening date, synopsis and trailer before saving. The usual 7:30pm time is prefilled. Nothing has been saved to GitHub yet.';
     }catch(error){
       $('bbfc-message').textContent='Import failed: '+error.message;
     }finally{
@@ -315,6 +354,19 @@
     let parsed;
     try{parsed=JSON.parse($('films-json-editor').value);}
     catch(error){filmMessage('Cannot save: JSON syntax error — '+error.message);return;}
+    if(!parsed.comingSoon || typeof parsed.comingSoon!=='object'){
+      filmMessage('Cannot save: the comingSoon film entry is missing.');
+      return;
+    }
+    if(!String(parsed.comingSoon.poster||'').trim()){
+      filmMessage('Cannot save: add the new Coming Soon film poster path before saving.');
+      return;
+    }
+    if(/^\d{4}-\d{2}-\d{2}$/.test(parsed.comingSoon.screeningDate||'')){
+      const screeningDate=new Date(parsed.comingSoon.screeningDate+'T12:00:00');
+      parsed.comingSoon.month=screeningDate.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+      $('films-json-editor').value=JSON.stringify(parsed,null,2);
+    }
     if(!filmsSha){filmMessage('Load the latest version from GitHub before saving.');return;}
     if(!confirm('Save these changes to films.json on GitHub?\n\nThis updates film information on the website but does not change any reservations.'))return;
     button.disabled=true;
