@@ -87,6 +87,50 @@ function between(text, start, end) {
   return match ? clean(match[1]) : "";
 }
 
+function extractBbfcRating(html) {
+  const accepted = "U|PG|12A|12|15|18|R18";
+  const attrPattern = new RegExp(
+    "\\b(?:alt|aria-label|title|data-rating|data-classification|data-certificate)\\s*=\\s*([\"'])([^\"']*)\\1",
+    "gi"
+  );
+
+  for (const match of html.matchAll(attrPattern)) {
+    const rating = match[2].match(new RegExp("\\b(" + accepted + ")\\b", "i"));
+    if (rating) return rating[1].toUpperCase();
+  }
+
+  // Some BBFC builds expose the symbol through the image filename or URL.
+  const imagePattern = new RegExp(
+    "\\b(?:src|srcset|href)\\s*=\\s*([\"'])([^\"']*(?:bbfc|rating|classification|certificate)[^\"']*)\\1",
+    "gi"
+  );
+  for (const match of html.matchAll(imagePattern)) {
+    const rating = match[2].match(new RegExp("(?:^|[/_.-])(" + accepted + ")(?=[/_.?&-]|$)", "i"));
+    if (rating) return rating[1].toUpperCase();
+  }
+
+  // Check structured page data where the field name identifies the value as a rating.
+  const structuredPattern = new RegExp(
+    "[\"'](?:rating|classification|certificate|ratingSymbol|classificationSymbol|contentRating)[\"']\\s*:\\s*[\"'](" + accepted + ")[\"']",
+    "gi"
+  );
+  const structured = html.match(structuredPattern);
+  if (structured?.length) {
+    const rating = structured[0].match(new RegExp("(" + accepted + ")", "i"));
+    if (rating) return rating[1].toUpperCase();
+  }
+
+  // Last markup-based check: text inside an explicitly named BBFC classification element.
+  const elementPattern = /<(?:div|span|svg|strong)[^>]*(?:bbfc|rating|classification|certificate)[^>]*>[\s\S]{0,600}?<\/(?:div|span|svg|strong)>/gi;
+  for (const element of html.matchAll(elementPattern)) {
+    const visible = textFromHtml(element[0]);
+    const rating = visible.match(new RegExp("^\\s*(" + accepted + ")\\s*$", "i"));
+    if (rating) return rating[1].toUpperCase();
+  }
+
+  return "";
+}
+
 function parseBbfc(html, sourceUrl) {
   const titleMatch = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
   const title = titleMatch ? clean(textFromHtml(titleMatch[1])) : "";
@@ -98,22 +142,47 @@ function parseBbfc(html, sourceUrl) {
   const runtimeMatch = text.match(/Approx\.?\s+running\s+minutes\s*:?\s*(\d{2,3})\s*m\b/i);
   const cast = between(text, "Cast", "Posters\\s+powered\\s+by\\s+IMDb");
 
+  let synopsis = "";
+  const posterMarker = text.indexOf("Posters powered by IMDb");
+  if (posterMarker >= 0 && title) {
+    const afterPoster = text.slice(posterMarker + "Posters powered by IMDb".length);
+    const titlePosition = afterPoster.toLowerCase().indexOf(title.toLowerCase());
+    if (titlePosition >= 0) {
+      const overview = afterPoster.slice(titlePosition + title.length);
+      const readMore = overview.search(/\bRead more\b/i);
+      const adviceHeading = overview.search(/\bContent Advice(?:\s*\(may contain spoilers\))?/i);
+
+      if (readMore >= 0 && adviceHeading > readMore) {
+        synopsis = clean(overview.slice(readMore + "Read more".length, adviceHeading));
+      } else if (adviceHeading > 0) {
+        // Fallback when the page omits the Read more control from its markup.
+        const firstLineEnd = overview.search(/\b(?:Henry|In|A|An|The)\b/);
+        if (firstLineEnd >= 0) {
+          synopsis = clean(overview.slice(firstLineEnd, adviceHeading));
+        }
+      }
+
+      if (synopsis.length > 900) synopsis = "";
+    }
+  }
+
+  const rating = extractBbfcRating(html);
   const distributorMatch = text.match(
-    /Use\s*:?\s*Cinema\s+Distributor\s*:?\s*([\w][\w .,'’&()-]*?)(?=\s+Content\s+Advice|\s+Home\s+Entertainment|\s+Trailers|\s+Bonus\s+Material|\s+Industry\s+Details|$)/i
+    /Use\\s*:?\\s*Cinema\\s+Distributor\\s*:?\\s*([\\w][\\w .,'’&()-]*?)(?=\\s+Content\\s+Advice|\\s+Home\\s+Entertainment|\\s+Trailers|\\s+Bonus\\s+Material|\\s+Industry\\s+Details|$)/i
   );
 
-  const film = {
+  return {
     ...(title ? { title } : {}),
     ...(director ? { director } : {}),
     ...(yearMatch ? { year: yearMatch[1] } : {}),
     ...(genre ? { genre } : {}),
     ...(runtimeMatch ? { runtime: runtimeMatch[1] + " mins" } : {}),
     ...(cast ? { cast } : {}),
+    ...(synopsis ? { synopsis } : {}),
+    ...(rating ? { rating } : {}),
     ...(distributorMatch ? { distributor: clean(distributorMatch[1]) } : {}),
     informationUrl: sourceUrl
   };
-
-  return film;
 }
 
 export async function onRequestPost({ request }) {
