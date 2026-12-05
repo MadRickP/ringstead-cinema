@@ -13,6 +13,8 @@
     .admin-form input{width:100%;box-sizing:border-box;padding:13px 14px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:#111722;color:#f4efe5;font:inherit}
     .admin-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .film-management-toolbar{display:flex;align-items:center;gap:24px;width:100%;margin:16px 0 20px}
+    .film-import-panel{margin:18px 0 20px;padding:18px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(255,255,255,.025)}
+    .film-import-panel h3{margin:0 0 8px;color:#f4efe5}
     .film-management-edit-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
     .film-management-reset{margin-left:auto;flex-shrink:0}
     @media(max-width:850px){.film-management-toolbar{align-items:flex-start;flex-wrap:wrap}.film-management-reset{margin-left:0}}
@@ -125,6 +127,15 @@
         <h2>Film Management</h2>
         <p class="admin-note">Edit the central film information used by the website. Changes here do not alter bookings or the screening database.</p>
       </div>
+      <div class="film-import-panel">
+        <h3>Get New Film Details</h3>
+        <p class="admin-note">Paste a BBFC film page address to import verified film details into the Coming Soon entry. Existing screening dates, poster, trailer, rating and synopsis are preserved.</p>
+        <div class="admin-actions">
+          <input id="bbfc-url" type="url" value="https://www.bbfc.co.uk/release/madfabulous-q29sbgvjdglvbjpwwc0xmteynjcw" aria-label="BBFC film page address" placeholder="https://www.bbfc.co.uk/release/…" style="flex:1 1 520px;min-width:220px;box-sizing:border-box;padding:12px 14px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:#111722;color:#f4efe5;font:inherit">
+          <button id="bbfc-import" class="admin-btn secondary" type="button">Get New Film Details</button>
+        </div>
+        <p id="bbfc-message" class="admin-message" role="status"></p>
+      </div>
       <div class="film-management-toolbar">
         <div class="admin-actions film-management-edit-actions">
           <button id="films-reload" class="admin-btn secondary" type="button">Reload from GitHub</button>
@@ -235,6 +246,57 @@
       button.disabled=false;
       button.textContent='Upload Asset';
       $('asset-upload-input').value='';
+    }
+  }
+
+  async function importBbfcDetails(){
+    const button=$('bbfc-import');
+    const url=$('bbfc-url').value.trim();
+    if(!url){
+      $('bbfc-message').textContent='Paste a BBFC film page address first.';
+      return;
+    }
+
+    button.disabled=true;
+    const originalLabel=button.textContent;
+    button.textContent='Reading BBFC page…';
+    $('bbfc-message').textContent='Retrieving the film details from BBFC…';
+
+    try{
+      const result=await filmApi('/api/bbfc',{
+        method:'POST',
+        body:JSON.stringify({url})
+      });
+
+      let data;
+      try{data=JSON.parse($('films-json-editor').value);}
+      catch(error){throw new Error('The film JSON editor does not contain valid JSON. Correct or reload it before importing.');}
+
+      if(!data || typeof data!=='object' || !data.comingSoon || typeof data.comingSoon!=='object'){
+        throw new Error('The JSON does not contain a comingSoon film entry.');
+      }
+
+      const imported=result.film || {};
+      const fields=['title','director','year','genre','runtime','cast','distributor','informationUrl'];
+      const updated=[];
+      fields.forEach(field=>{
+        if(typeof imported[field]==='string' && imported[field].trim()){
+          data.comingSoon[field]=imported[field].trim();
+          updated.push(field);
+        }
+      });
+
+      if(!updated.length)throw new Error('BBFC did not return any usable film details.');
+
+      $('films-json-editor').value=JSON.stringify(data,null,2);
+      filmsDirty=true;
+      filmMessage('BBFC details added to Coming Soon in the editor. Review them and use Save Film Information when ready.');
+      $('bbfc-message').textContent='Imported into Coming Soon: '+updated.join(', ')+'. Your screening date, time, poster, trailer, rating and synopsis have been left unchanged. Nothing has been saved to GitHub yet.';
+    }catch(error){
+      $('bbfc-message').textContent='Import failed: '+error.message;
+    }finally{
+      button.disabled=false;
+      button.textContent=originalLabel;
     }
   }
 
@@ -714,6 +776,7 @@ $('bookings-body').addEventListener('click',e=>{
   $('login-form').addEventListener('submit',async e=>{e.preventDefault();loginMsg('Signing in…');const email=$('email').value.trim().toLowerCase();if(email!==ADMIN_EMAIL){loginMsg('Please use the cinema admin email address.');return;}const {error}=await supabase.auth.signInWithPassword({email,password:$('password').value});if(error){loginMsg(error.message);return;}loginMsg('');await showSession();});
   $('signout').onclick=async()=>{await supabase.auth.signOut();$('dashboard').classList.add('admin-hidden');$('login-card').classList.remove('admin-hidden');$('password').value='';};
   $('refresh').onclick=loadBookings;
+  $('bbfc-import').onclick=importBbfcDetails;
   $('films-reload').onclick=()=>loadFilmData(false);
   $('films-format').onclick=formatFilmJson;
   $('films-save').onclick=saveFilmData;
