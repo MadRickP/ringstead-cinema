@@ -311,15 +311,15 @@
         title,
         month:'',
         poster:'',
-        posterAlt:title+' poster',
+        posterAlt:title+' film poster',
         genre:String(imported.genre||'').trim(),
         informationUrl:String(imported.informationUrl||url).trim(),
         screeningDate:'',
         screeningTime:'',
-        rating:'',
+        rating:String(imported.rating||'').trim(),
         year:String(imported.year||'').trim(),
         runtime:String(imported.runtime||'').trim(),
-        synopsis:'',
+        synopsis:String(imported.synopsis||'').trim(),
         director:String(imported.director||'').trim(),
         cast:String(imported.cast||'').trim(),
         distributor:String(imported.distributor||'').trim(),
@@ -331,8 +331,17 @@
       data.comingSoon=freshFilm;
       $('films-json-editor').value=JSON.stringify(data,null,2);
       filmsDirty=true;
-      filmMessage('New Coming Soon entry created in the editor. Complete the missing details and review before saving.');
-      $('bbfc-message').textContent='Imported '+title+' ('+freshFilm.id+'). A fresh Coming Soon entry has replaced the previous one. Add the poster, certificate, screening date, synopsis and trailer before saving. Enter the screening date and time. Nothing has been saved to GitHub yet.';
+      filmMessage('New Coming Soon entry created in the editor. Review the imported details and complete anything still missing before saving.');
+
+      const remaining=[];
+      if(!freshFilm.poster)remaining.push('poster image');
+      if(!freshFilm.rating)remaining.push('certificate — check the BBFC badge');
+      if(!freshFilm.screeningDate)remaining.push('screening date');
+      if(!freshFilm.screeningTime)remaining.push('screening time');
+      if(!freshFilm.synopsis)remaining.push('synopsis');
+      remaining.push('trailer');
+
+      $('bbfc-message').textContent='Imported '+title+' ('+freshFilm.id+'). Poster alt text generated as "'+freshFilm.posterAlt+'". '+(freshFilm.rating?'Certificate imported: '+freshFilm.rating+'. ':'Certificate was not detected automatically. ')+(freshFilm.synopsis?'BBFC synopsis imported. ':'BBFC synopsis was not detected. ')+'Still to complete: '+remaining.join(', ')+'. Nothing has been saved to GitHub yet.';
     }catch(error){
       $('bbfc-message').textContent='Import failed: '+error.message;
     }finally{
