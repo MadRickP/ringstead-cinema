@@ -88,43 +88,58 @@ function between(text, start, end) {
 }
 
 function extractBbfcRating(html) {
-  const accepted = "U|PG|12A|12|15|18|R18";
-  const attrPattern = new RegExp(
-    "\\b(?:alt|aria-label|title|data-rating|data-classification|data-certificate)\\s*=\\s*([\"'])([^\"']*)\\1",
+  const accepted = "R18|12A|PG|U|18|15|12";
+  const ratingRegex = new RegExp("(?:^|[^A-Z0-9])(" + accepted + ")(?=$|[^A-Z0-9])", "i");
+
+  // First prefer explicit accessible labels and data fields.
+  const labelledAttributes = new RegExp(
+    "\\b(?:alt|aria-label|title|data-rating|data-classification|data-certificate|data-age-rating)\\s*=\\s*([\"'])([^\"']*)\\1",
     "gi"
   );
-
-  for (const match of html.matchAll(attrPattern)) {
-    const rating = match[2].match(new RegExp("\\b(" + accepted + ")\\b", "i"));
+  for (const match of html.matchAll(labelledAttributes)) {
+    const rating = match[2].match(ratingRegex);
     if (rating) return rating[1].toUpperCase();
   }
 
-  // Some BBFC builds expose the symbol through the image filename or URL.
-  const imagePattern = new RegExp(
-    "\\b(?:src|srcset|href)\\s*=\\s*([\"'])([^\"']*(?:bbfc|rating|classification|certificate)[^\"']*)\\1",
+  // Check image paths and other image metadata. BBFC may display the category
+  // as a graphic rather than expose it as normal page text.
+  const imageAttributes = new RegExp(
+    "\\b(?:src|srcset|href|data-src|data-lazy-src|data-image|data-icon)\\s*=\\s*([\"'])([^\"']*)\\1",
     "gi"
   );
-  for (const match of html.matchAll(imagePattern)) {
-    const rating = match[2].match(new RegExp("(?:^|[/_.-])(" + accepted + ")(?=[/_.?&-]|$)", "i"));
+  for (const match of html.matchAll(imageAttributes)) {
+    const value = match[2];
+    const rating = value.match(ratingRegex);
+    if (rating && /(?:bbfc|rating|classif|certif|symbol|age|12a|pg|r18)/i.test(value)) {
+      return rating[1].toUpperCase();
+    }
+  }
+
+  // Check CSS classes/IDs and nearby attributes on explicit classification badges.
+  const tagPattern = /<(?:img|svg|span|div|picture|source|i)\b[^>]*>/gi;
+  for (const tagMatch of html.matchAll(tagPattern)) {
+    const tag = tagMatch[0];
+    if (!/(?:bbfc|rating|classif|certif|age.?symbol|age.?rating)/i.test(tag)) continue;
+    const rating = tag.match(ratingRegex);
     if (rating) return rating[1].toUpperCase();
+  }
+
+  // Check inline styles where the symbol is set as a background image.
+  const backgroundPattern = /background(?:-image)?\s*:\s*url\(([^)]*)\)/gi;
+  for (const match of html.matchAll(backgroundPattern)) {
+    const rating = match[1].match(ratingRegex);
+    if (rating && /(?:bbfc|rating|classif|certif|symbol|12a|pg|r18)/i.test(match[1])) {
+      return rating[1].toUpperCase();
+    }
   }
 
   // Check structured page data where the field name identifies the value as a rating.
   const structuredPattern = new RegExp(
-    "[\"'](?:rating|classification|certificate|ratingSymbol|classificationSymbol|contentRating)[\"']\\s*:\\s*[\"'](" + accepted + ")[\"']",
+    "[\"'](?:rating|classification|certificate|ratingSymbol|classificationSymbol|contentRating|ageRating)[\"']\\s*:\\s*[\"'](" + accepted + ")[\"']",
     "gi"
   );
-  const structured = html.match(structuredPattern);
-  if (structured?.length) {
-    const rating = structured[0].match(new RegExp("(" + accepted + ")", "i"));
-    if (rating) return rating[1].toUpperCase();
-  }
-
-  // Last markup-based check: text inside an explicitly named BBFC classification element.
-  const elementPattern = /<(?:div|span|svg|strong)[^>]*(?:bbfc|rating|classification|certificate)[^>]*>[\s\S]{0,600}?<\/(?:div|span|svg|strong)>/gi;
-  for (const element of html.matchAll(elementPattern)) {
-    const visible = textFromHtml(element[0]);
-    const rating = visible.match(new RegExp("^\\s*(" + accepted + ")\\s*$", "i"));
+  for (const match of html.matchAll(structuredPattern)) {
+    const rating = match[0].match(new RegExp("(" + accepted + ")", "i"));
     if (rating) return rating[1].toUpperCase();
   }
 
