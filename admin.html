@@ -279,6 +279,8 @@
       return;
     }
 
+    if(!confirm('Import this BBFC film as a completely new Coming Soon entry?\\n\\nThis will replace the entire existing Coming Soon entry in the editor, including its poster, synopsis, certificate, screening date and trailer. Nothing will be saved to GitHub until you use Save Film Information.'))return;
+
     button.disabled=true;
     const originalLabel=button.textContent;
     button.textContent='Reading BBFC page…';
@@ -313,7 +315,7 @@
         genre:String(imported.genre||'').trim(),
         informationUrl:String(imported.informationUrl||url).trim(),
         screeningDate:'',
-        screeningTime:'7:30pm',
+        screeningTime:'',
         rating:'',
         year:String(imported.year||'').trim(),
         runtime:String(imported.runtime||'').trim(),
@@ -330,7 +332,7 @@
       $('films-json-editor').value=JSON.stringify(data,null,2);
       filmsDirty=true;
       filmMessage('New Coming Soon entry created in the editor. Complete the missing details and review before saving.');
-      $('bbfc-message').textContent='Imported '+title+' ('+freshFilm.id+'). A fresh Coming Soon entry has replaced the previous one. Add the poster, certificate, screening date, synopsis and trailer before saving. The usual 7:30pm time is prefilled. Nothing has been saved to GitHub yet.';
+      $('bbfc-message').textContent='Imported '+title+' ('+freshFilm.id+'). A fresh Coming Soon entry has replaced the previous one. Add the poster, certificate, screening date, synopsis and trailer before saving. Enter the screening date and time. Nothing has been saved to GitHub yet.';
     }catch(error){
       $('bbfc-message').textContent='Import failed: '+error.message;
     }finally{
@@ -358,15 +360,30 @@
       filmMessage('Cannot save: the comingSoon film entry is missing.');
       return;
     }
-    if(!String(parsed.comingSoon.poster||'').trim()){
+    const nextFilm=parsed.comingSoon;
+    if(!String(nextFilm.poster||'').trim()){
       filmMessage('Cannot save: add the new Coming Soon film poster path before saving.');
       return;
     }
-    if(/^\d{4}-\d{2}-\d{2}$/.test(parsed.comingSoon.screeningDate||'')){
-      const screeningDate=new Date(parsed.comingSoon.screeningDate+'T12:00:00');
-      parsed.comingSoon.month=screeningDate.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
-      $('films-json-editor').value=JSON.stringify(parsed,null,2);
+    if(!String(nextFilm.synopsis||'').trim()){
+      filmMessage('Cannot save: add the new Coming Soon film synopsis before saving.');
+      return;
     }
+    if(!String(nextFilm.screeningTime||'').trim()){
+      filmMessage('Cannot save: enter the new Coming Soon screening time before saving.');
+      return;
+    }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(nextFilm.screeningDate||'')){
+      filmMessage('Cannot save: enter the new Coming Soon screening date in YYYY-MM-DD format.');
+      return;
+    }
+    const screeningDate=new Date(nextFilm.screeningDate+'T12:00:00');
+    if(Number.isNaN(screeningDate.getTime())){
+      filmMessage('Cannot save: the Coming Soon screening date is not valid.');
+      return;
+    }
+    nextFilm.month=screeningDate.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+    $('films-json-editor').value=JSON.stringify(parsed,null,2);
     if(!filmsSha){filmMessage('Load the latest version from GitHub before saving.');return;}
     if(!confirm('Save these changes to films.json on GitHub?\n\nThis updates film information on the website but does not change any reservations.'))return;
     button.disabled=true;
