@@ -93,13 +93,13 @@ function parseBbfc(html, sourceUrl) {
 
   const text = textFromHtml(html);
   const director = between(text, "Director\\s*\\(s\\)", "Production\\s+year");
-  const yearMatch = text.match(/Production\\s+year\\s*:?[\\s]*(\\d{4})/i);
+  const yearMatch = text.match(/Production\s+year\s*:?\s*(\d{4})/i);
   const genre = between(text, "Genre\\s*\\(s\\)", "Approx\\.?\\s+running\\s+minutes");
-  const runtimeMatch = text.match(/Approx\\.?\\s+running\\s+minutes\\s*:?\\s*(\\d{2,3})\\s*m\\b/i);
+  const runtimeMatch = text.match(/Approx\.?\s+running\s+minutes\s*:?\s*(\d{2,3})\s*m\b/i);
   const cast = between(text, "Cast", "Posters\\s+powered\\s+by\\s+IMDb");
 
   const distributorMatch = text.match(
-    /Use\\s*:?\\s*Cinema\\s+Distributor\\s*:?\\s*([\\w][\\w .,'’&()-]*?)(?=\\s+Content\\s+Advice|\\s+Home\\s+Entertainment|\\s+Trailers|\\s+Bonus\\s+Material|\\s+Industry\\s+Details|$)/i
+    /Use\s*:?\s*Cinema\s+Distributor\s*:?\s*([\w][\w .,'’&()-]*?)(?=\s+Content\s+Advice|\s+Home\s+Entertainment|\s+Trailers|\s+Bonus\s+Material|\s+Industry\s+Details|$)/i
   );
 
   const film = {
