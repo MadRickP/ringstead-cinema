@@ -152,7 +152,16 @@ function parseBbfc(html, sourceUrl) {
 
   const text = textFromHtml(html);
   const director = between(text, "Director\\s*\\(s\\)", "Production\\s+year");
-  const yearMatch = text.match(/Production\s+year\s*:?\s*(\d{4})/i);
+  const productionYearMatch = text.match(/Production\s+year\s*:?\s*(\d{4})/i);
+  const cinemaStart = text.search(/\bCinema\b/i);
+  const homeStart = text.search(/\bHome Entertainment\b/i);
+  const cinemaSection = cinemaStart >= 0
+    ? text.slice(cinemaStart, homeStart > cinemaStart ? homeStart : undefined)
+    : "";
+  // Use the year shown in the BBFC Cinema record for the public film listing.
+  // Keep production year as a fallback when no Cinema record is present.
+  const cinemaYearMatch = cinemaSection.match(/\|\s*(\d{4})\b/);
+  const yearMatch = cinemaYearMatch || productionYearMatch;
   const genre = between(text, "Genre\\s*\\(s\\)", "Approx\\.?\\s+running\\s+minutes");
   const runtimeMatch = text.match(/Approx\.?\s+running\s+minutes\s*:?\s*(\d{2,3})\s*m\b/i);
   const cast = between(text, "Cast", "Posters\\s+powered\\s+by\\s+IMDb");
