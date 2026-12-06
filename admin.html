@@ -127,6 +127,10 @@
         <h2>Film Management</h2>
         <p class="admin-note">Edit the central film information used by the website. Changes here do not alter bookings or the screening database.</p>
       </div>
+      <label for="films-json-editor" style="display:block;margin:16px 0 8px;color:#d8d2c6">Film data (JSON)</label>
+      <textarea id="films-json-editor" spellcheck="false" autocapitalize="off" autocomplete="off" class="film-json-editor" placeholder="Loading film information…"></textarea>
+      <p id="films-message" class="admin-message" role="status">Loading film information…</p>
+      <p class="admin-note">A copy of the previous version remains in GitHub history if you ever need to restore it. Use <strong>Upload Asset</strong> to add a poster or image file to the GitHub assets folder. The filename is preserved; use its path (for example, <code>assets/new-poster.jpg</code>) in films.json.</p>
       <div class="film-import-panel">
         <h3>Get New Film Details</h3>
         <p class="admin-note">Paste one BBFC film page address. The importer creates a fresh Coming Soon entry with the title, director, year, genre, running time, cast, distributor and BBFC synopsis where available. Poster alternative text is generated from the title, and the certificate is imported when the BBFC page exposes it. Then add the screening date and time, poster and trailer. Nothing is saved until you choose Save Film Information.</p>
@@ -154,10 +158,7 @@
         </div>
       </div>
       <p class="admin-note">This editor works directly with <strong>films.json</strong>. Keep the three top-level sections: <code>current</code>, <code>comingSoon</code> and <code>previousScreenings</code>. Dates must use YYYY-MM-DD. Saving creates a GitHub commit and updates the live site after deployment.</p>
-      <label for="films-json-editor" style="display:block;margin:16px 0 8px;color:#d8d2c6">Film data (JSON)</label>
-      <textarea id="films-json-editor" spellcheck="false" autocapitalize="off" autocomplete="off" class="film-json-editor" placeholder="Loading film information…"></textarea>
-      <p id="films-message" class="admin-message" role="status">Loading film information…</p>
-      <p class="admin-note">A copy of the previous version remains in GitHub history if you ever need to restore it. Use <strong>Upload Asset</strong> to add a poster or image file to the GitHub assets folder. The filename is preserved; use its path (for example, <code>assets/new-poster.jpg</code>) in films.json.</p>
+
     </div>
 
   </section>
