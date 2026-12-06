@@ -132,6 +132,14 @@
       <p id="films-message" class="admin-message" role="status">Loading film information…</p>
       <p class="admin-note">A copy of the previous version remains in GitHub history if you ever need to restore it. Use <strong>Upload Asset</strong> to add a poster or image file to the GitHub assets folder. The filename is preserved; use its path (for example, <code>assets/new-poster.jpg</code>) in films.json.</p>
       <div class="film-import-panel">
+        <h3>Monthly changeover</h3>
+        <p class="admin-note">After the film has been shown, move the current film into Previous Screenings and promote Coming Soon to Current. This only changes the JSON editor; it does not save or reset bookings.</p>
+        <div class="admin-actions">
+          <button id="films-rollover" class="admin-btn secondary" type="button">Update After Showing</button>
+        </div>
+        <p id="rollover-message" class="admin-message" role="status"></p>
+      </div>
+      <div class="film-import-panel">
         <h3>Get New Film Details</h3>
         <p class="admin-note">Paste one BBFC film page address. The importer creates a fresh Coming Soon entry with the title, director, year, genre, running time, cast, distributor and BBFC synopsis where available. Poster alternative text is generated from the title, and the certificate is imported when the BBFC page exposes it. Then add the screening date and time, poster and trailer. Nothing is saved until you choose Save Film Information.</p>
         <div class="admin-actions">
@@ -139,14 +147,6 @@
           <button id="bbfc-import" class="admin-btn secondary" type="button">Get New Film Details</button>
         </div>
         <p id="bbfc-message" class="admin-message" role="status"></p>
-      </div>
-      <div class="film-import-panel">
-        <h3>Monthly changeover</h3>
-        <p class="admin-note">After the film has been shown, move the current film into Previous Screenings and promote Coming Soon to Current. This only changes the JSON editor; it does not save or reset bookings.</p>
-        <div class="admin-actions">
-          <button id="films-rollover" class="admin-btn secondary" type="button">Update After Showing</button>
-        </div>
-        <p id="rollover-message" class="admin-message" role="status"></p>
       </div>
       <div class="film-management-toolbar">
         <div class="admin-actions film-management-edit-actions">
