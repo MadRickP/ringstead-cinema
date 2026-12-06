@@ -129,12 +129,20 @@
       </div>
       <div class="film-import-panel">
         <h3>Get New Film Details</h3>
-        <p class="admin-note">Paste a BBFC film page address to create a fresh Coming Soon entry. The title, director, year, genre, running time, cast, distributor and overview synopsis are imported where available. The poster alt text is generated from the title, and the certificate is read from the BBFC classification badge where the page exposes it. Add the screening date and time, poster image and trailer afterwards. This replaces the previous Coming Soon entry in the editor only; nothing is saved until you choose Save Film Information.</p>
+        <p class="admin-note">Paste one BBFC film page address. The importer creates a fresh Coming Soon entry with the title, director, year, genre, running time, cast, distributor and BBFC synopsis where available. Poster alternative text is generated from the title, and the certificate is imported when the BBFC page exposes it. Then add the screening date and time, poster and trailer. Nothing is saved until you choose Save Film Information.</p>
         <div class="admin-actions">
-          <input id="bbfc-url" type="url" value="https://www.bbfc.co.uk/release/madfabulous-q29sbgvjdglvbjpwwc0xmteynjcw" aria-label="BBFC film page address" placeholder="https://www.bbfc.co.uk/release/…" style="flex:1 1 520px;min-width:220px;box-sizing:border-box;padding:12px 14px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:#111722;color:#f4efe5;font:inherit">
+          <input id="bbfc-url" type="url" value="" aria-label="BBFC film page address" placeholder="https://www.bbfc.co.uk/release/…" style="flex:1 1 520px;min-width:220px;box-sizing:border-box;padding:12px 14px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:#111722;color:#f4efe5;font:inherit">
           <button id="bbfc-import" class="admin-btn secondary" type="button">Get New Film Details</button>
         </div>
         <p id="bbfc-message" class="admin-message" role="status"></p>
+      </div>
+      <div class="film-import-panel">
+        <h3>Monthly changeover</h3>
+        <p class="admin-note">After the film has been shown, move the current film into Previous Screenings and promote Coming Soon to Current. This only changes the JSON editor; it does not save or reset bookings.</p>
+        <div class="admin-actions">
+          <button id="films-rollover" class="admin-btn secondary" type="button">Update After Showing</button>
+        </div>
+        <p id="rollover-message" class="admin-message" role="status"></p>
       </div>
       <div class="film-management-toolbar">
         <div class="admin-actions film-management-edit-actions">
@@ -562,6 +570,77 @@ bookings.forEach(b=>{
   function openModal(html){$('modal-root').innerHTML=`<div class="admin-modal-backdrop"><div class="admin-modal">${html}</div></div>`;$('modal-root').classList.remove('admin-hidden');document.querySelector('.modal-close')?.addEventListener('click',closeModal);document.querySelector('.admin-modal-backdrop')?.addEventListener('click',e=>{if(e.target.classList.contains('admin-modal-backdrop'))closeModal();});}
   function closeModal(){$('modal-root').classList.add('admin-hidden');$('modal-root').innerHTML='';}
 
+  function updateAfterShowing(){
+    const message=$('rollover-message');
+    let data;
+
+    try{
+      data=JSON.parse($('films-json-editor').value);
+    }catch(error){
+      message.textContent='Cannot update: the film JSON contains a syntax error — '+error.message;
+      return;
+    }
+
+    const oldCurrent=data?.current;
+    const nextCurrent=data?.comingSoon;
+
+    if(!oldCurrent || !nextCurrent || !Array.isArray(data.previousScreenings)){
+      message.textContent='Cannot update: current, comingSoon and previousScreenings must all be present.';
+      return;
+    }
+
+    for(const [label,film] of [['Current',oldCurrent],['Coming Soon',nextCurrent]]){
+      if(!film.id || !film.title || !/^\d{4}-\d{2}-\d{2}$/.test(film.screeningDate||'')){
+        message.textContent=label+' film must have an ID, title and valid screening date before the changeover.';
+        return;
+      }
+    }
+
+    if(oldCurrent.id===nextCurrent.id){
+      message.textContent='The Current and Coming Soon films have the same ID. Please check the film information before continuing.';
+      return;
+    }
+
+    if(data.previousScreenings.some(film=>film?.id===oldCurrent.id)){
+      message.textContent='This current film is already in Previous Screenings. The changeover has been stopped to avoid adding it twice.';
+      return;
+    }
+
+    if(!confirm(
+      'Update films after showing?\n\n'+
+      '• Move '+oldCurrent.title+' into Previous Screenings.\n'+
+      '• Promote '+nextCurrent.title+' from Coming Soon to Current.\n'+
+      '• Leave Coming Soon in place ready for the next film import.\n\n'+
+      'This only changes the JSON editor. It does not save to GitHub or alter bookings.'
+    ))return;
+
+    const dateForMonth=value=>{
+      const date=new Date(value+'T12:00:00');
+      return Number.isNaN(date.getTime())
+        ? ''
+        : date.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+    };
+
+    const archivedFilm={
+      id:oldCurrent.id,
+      title:oldCurrent.title,
+      month:oldCurrent.month||dateForMonth(oldCurrent.screeningDate),
+      poster:oldCurrent.poster||'',
+      posterAlt:oldCurrent.posterAlt||oldCurrent.title+' poster',
+      genre:oldCurrent.genre||'',
+      informationUrl:oldCurrent.informationUrl||'',
+      screeningDate:oldCurrent.screeningDate
+    };
+
+    data.previousScreenings.unshift(archivedFilm);
+    data.current=JSON.parse(JSON.stringify(nextCurrent));
+
+    $('films-json-editor').value=JSON.stringify(data,null,2);
+    filmsDirty=true;
+    filmMessage('Monthly changeover prepared in the editor. Review the JSON, import the next film into Coming Soon, then save when complete.');
+    message.textContent=oldCurrent.title+' moved to Previous Screenings; '+nextCurrent.title+' promoted to Current. Coming Soon is unchanged and ready for the next import. No bookings have been changed.';
+  }
+
   async function openResetForNextFilm(){
     const resetButton = $('reset-next-film');
     resetButton.disabled = true;
@@ -854,6 +933,7 @@ $('bookings-body').addEventListener('click',e=>{
   $('login-form').addEventListener('submit',async e=>{e.preventDefault();loginMsg('Signing in…');const email=$('email').value.trim().toLowerCase();if(email!==ADMIN_EMAIL){loginMsg('Please use the cinema admin email address.');return;}const {error}=await supabase.auth.signInWithPassword({email,password:$('password').value});if(error){loginMsg(error.message);return;}loginMsg('');await showSession();});
   $('signout').onclick=async()=>{await supabase.auth.signOut();$('dashboard').classList.add('admin-hidden');$('login-card').classList.remove('admin-hidden');$('password').value='';};
   $('refresh').onclick=loadBookings;
+  $('films-rollover').onclick=updateAfterShowing;
   $('bbfc-import').onclick=importBbfcDetails;
   $('films-reload').onclick=()=>loadFilmData(false);
   $('films-format').onclick=formatFilmJson;
