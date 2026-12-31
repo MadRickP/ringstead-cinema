@@ -1,12 +1,9 @@
 /**
  * Cloudflare Pages Function for the homepage.
  *
- * Facebook and other link-preview crawlers read the HTML response but do not
- * run films.js. This function inserts the current screening's metadata into
- * the HTML on the server, directly from films.json.
- *
- * Consequently, changing films.json is enough to update the homepage's
- * Open Graph and Twitter preview metadata on the next deployment.
+ * Link-preview crawlers read the HTML response but do not run films.js.
+ * This function therefore generates the Open Graph and Twitter metadata
+ * server-side from the current screening in films.json.
  */
 
 function escapeAttribute(value) {
@@ -24,7 +21,7 @@ function escapeRegExp(value) {
 function setMeta(html, attribute, key, value) {
   const escapedKey = escapeRegExp(key);
   const pattern = new RegExp(
-    '<meta\\b(?=[^>]*\\b' + attribute + '=["\\']' + escapedKey + '["\\'])[^>]*>',
+    '<meta\\b(?=[^>]*\\b' + attribute + '=["\\x27]' + escapedKey + '["\\x27])[^>]*>',
     'i'
   );
   const tag = '<meta ' + attribute + '="' + key +
@@ -34,11 +31,11 @@ function setMeta(html, attribute, key, value) {
     return html.replace(pattern, tag);
   }
 
-  return html.replace(/<\\/head>/i, '  ' + tag + '\\n</head>');
+  return html.replace(/<\/head>/i, '  ' + tag + '\n</head>');
 }
 
 function formatScreeningDate(value) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value ?? ''))) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ''))) {
     return '';
   }
 
@@ -74,6 +71,9 @@ function applySocialMetadata(html, film, requestUrl) {
   const description = buildDescription(film);
   const title = film.title + ' | Ringstead Cinema';
   const imageAlt = film.posterAlt || (film.title + ' poster');
+  const imageType = imageUrl.toLowerCase().split('?')[0].endsWith('.png')
+    ? 'image/png'
+    : 'image/jpeg';
 
   const metadata = [
     ['name', 'description', description],
@@ -84,7 +84,7 @@ function applySocialMetadata(html, film, requestUrl) {
     ['property', 'og:description', description],
     ['property', 'og:image', imageUrl],
     ['property', 'og:image:secure_url', imageUrl],
-    ['property', 'og:image:type', imageUrl.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg'],
+    ['property', 'og:image:type', imageType],
     ['property', 'og:image:alt', imageAlt],
     ['name', 'twitter:card', 'summary_large_image'],
     ['name', 'twitter:title', title],
@@ -100,22 +100,21 @@ function applySocialMetadata(html, film, requestUrl) {
 }
 
 export async function onRequestGet(context) {
-  // Let Pages serve the normal homepage first.
+  // Let Pages serve the ordinary homepage first.
   const pageResponse = await context.next();
-
   if (!pageResponse.ok) return pageResponse;
 
   try {
+    // Read the same film data used by the visitor-facing JavaScript.
     const filmsResponse = await context.env.ASSETS.fetch(
       new URL('/films.json', context.request.url)
     );
-
     if (!filmsResponse.ok) return pageResponse;
 
     const films = await filmsResponse.json();
     if (!films.current) return pageResponse;
 
-    const html = await pageResponse.text();
+    const html = await pageResponse.clone().text();
     const updatedHtml = applySocialMetadata(
       html,
       films.current,
@@ -124,7 +123,7 @@ export async function onRequestGet(context) {
 
     const headers = new Headers(pageResponse.headers);
     headers.set('content-type', 'text/html; charset=utf-8');
-    // The selected film can change; do not let an intermediary keep stale HTML.
+    // Avoid serving stale homepage metadata after films.json changes.
     headers.set('cache-control', 'public, max-age=0, must-revalidate');
 
     return new Response(updatedHtml, {
